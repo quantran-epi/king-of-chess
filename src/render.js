@@ -76,20 +76,54 @@ class GPU{
 }
 // CPU z-buffer for browsers without WebGL2. Pixels are only recomputed for
 // figures whose skeleton or projection has changed. Each tile is supersampled.
+// Only cull closed, consistently wound solids. Leave cloth, banners and
+// open trim two-sided, and correct the winding of any inside-out solids.
+function softwareFaces(model){
+ const {index,pos,bone}=model
+ const parents=Int32Array.from(bone,(_,i)=>i)
+ const root=i=>{while(i!==parents[i])i=parents[i]=parents[parents[i]];return i}
+ for(let i=0;i<index.length;i+=3){
+  const a=root(index[i])
+  parents[root(index[i+1])]=a
+  parents[root(index[i+2])]=a
+ }
+ const groups=new Map()
+ for(let i=0;i<index.length;i+=3){
+  const a=index[i],b=index[i+1],c=index[i+2],key=root(a)
+  if(!groups.has(key))groups.set(key,{edges:new Set(),faces:[],v:0})
+  const block=groups.get(key)
+  block.faces.push(a,b,c)
+  for(const [u,v] of [[a,b],[b,c],[c,a]]){
+   if(!block.edges.delete(v*65536+u))block.edges.add(u*65536+v)
+  }
+  const A=3*a,B=3*b,C=3*c
+  block.v+=pos[A]*(pos[B+1]*pos[C+2]-pos[B+2]*pos[C+1])
+          +pos[A+1]*(pos[B+2]*pos[C]-pos[B]*pos[C+2])
+          +pos[A+2]*(pos[B]*pos[C+1]-pos[B+1]*pos[C])
+ }
+ let closed=[],open=[]
+ for(const {edges,faces,v} of groups.values()){
+  if(edges.size||Math.abs(v)<1e-11)open.push(...faces)
+  else if(v>0)closed.push(...faces)
+  else for(let i=0;i<faces.length;i+=3)closed.push(faces[i],faces[i+2],faces[i+1])
+ }
+ model.frontEnd=closed.length
+ model.faces=Uint16Array.from(closed.concat(open))
+}
 let points=new Float32Array(6*9000),depth=new Float32Array(0)
-function raster(indices,rgba,w,h){
+function raster(indices,rgba,w,h,frontEnd){
  const P=points
  if(depth.length<w*h)depth=new Float32Array(w*h)
  depth.fill(-100,0,w*h)
  for(let i=0;i<indices.length;i+=3){
   let a=indices[i]*6,b=indices[i+1]*6,c=indices[i+2]*6
   let xa=P[a],ya=P[a+1],xb=P[b],yb=P[b+1],xc=P[c],yc=P[c+1]
+  let dx1=xb-xa,dy1=yb-ya,dx2=xc-xa,dy2=yc-ya,det=dx1*dy2-dy1*dx2
+  if((i<frontEnd&&det>=0)||Math.abs(det)<.0001)continue
   let left=Math.max(0,Math.ceil(Math.min(xa,xb,xc))),right=Math.min(w-1,Math.floor(Math.max(xa,xb,xc)))
   if(left>right)continue
   let top=Math.max(0,Math.ceil(Math.min(ya,yb,yc))),bottom=Math.min(h-1,Math.floor(Math.max(ya,yb,yc)))
   if(top>bottom)continue
-  let dx1=xb-xa,dy1=yb-ya,dx2=xc-xa,dy2=yc-ya,det=dx1*dy2-dy1*dx2
-  if(Math.abs(det)<.0001)continue
   let inv=1/det,ux=dy2*inv,uy=-dx2*inv,vx=-dy1*inv,vy=dx1*inv
   let z0=P[a+2],zu=P[b+2]-z0,zv=P[c+2]-z0
   for(let y=top;y<=bottom;y++){
@@ -106,7 +140,7 @@ function raster(indices,rgba,w,h){
  }
 }
 function makeTile(p,cam,unit,fast,tile){
- let {pos,norm,paint,ao,bone,index,palette:m}=rig(p,cam.view),table=lut(),color=p.c==='w'?0:12,flash=p.flash||0
+ let {pos,norm,paint,ao,bone,faces,frontEnd,palette:m}=rig(p,cam.view),table=lut(),color=p.c==='w'?0:12,flash=p.flash||0
  let l=1e4,r=-l,top=l,bottom=-l
  let ox=m[12],oy=m[13],oz=m[14],di=1/(15-oz),inv=1/(p.size||1)
  for(let i=0,a=0,b=0;i<bone.length;i++,a+=3,b+=6){
@@ -127,16 +161,21 @@ function makeTile(p,cam,unit,fast,tile){
  for(let i=0;i<bone.length*6;i+=6){points[i]-=l;points[i+1]-=top}
  if(!tile)tile={img:canvas(w,h)}
  const im=tile.img
- if(im.width<w||im.width>w+75)im.width=w+8
- if(im.height<h||im.height>h+75)im.height=h+8
- let ctx=im.getContext('2d'),data=ctx.createImageData(w,h)
- raster(index,new Uint32Array(data.data.buffer),w,h)
- ctx.putImageData(data,0,0)
+ if(im.width<w||im.width>w+196)im.width=w+48
+ if(im.height<h||im.height>h+196)im.height=h+48
+ let ctx=im.getContext('2d')
+ if(!tile.data||tile.data.width!==im.width||tile.data.height!==im.height){
+  tile.data=ctx.createImageData(im.width,im.height)
+  tile.pixels=new Uint32Array(tile.data.data.buffer)
+ }
+ tile.pixels.fill(0)
+ raster(faces,tile.pixels,im.width,h,frontEnd)
+ ctx.putImageData(tile.data,0,0,0,0,w,h)
  tile.w=w;tile.h=h;tile.l=l;tile.t=top;tile.unit=unit
  return tile
 }
 class CPU{
- constructor(el){this.el=el;this.ctx=el.getContext('2d');this.cache=new Map();this.live=new Map()}
+ constructor(el){Object.values(models).forEach(softwareFaces);this.el=el;this.ctx=el.getContext('2d');this.cache=new Map();this.live=new Map()}
  resize(r){
   this.r=Math.min(r,2)
   this.el.width=Math.round(innerWidth*this.r);this.el.height=Math.round(innerHeight*this.r)
@@ -164,7 +203,7 @@ class CPU{
    ctx.beginPath();ctx.rect(clip[0],clip[1],clip[2]-clip[0],clip[3]-clip[1]);ctx.clip()
    ctx.clearRect(clip[0],clip[1],clip[2]-clip[0],clip[3]-clip[1])
   }else ctx.clearRect(0,0,innerWidth,innerHeight)
-  for(let p of pieces)if(p.pose){
+  for(let p of pieces)if(p.pose||cam.directed){
    let [a,b,s]=cam.project(p.x,0,p.z)
    ctx.save();ctx.translate(a,b)
    ctx.transform(s*cam.cy,s*cam.sy*cam.a,-s*cam.sy,s*cam.cy*cam.a,0,0)
@@ -177,9 +216,12 @@ class CPU{
    if(clip&&(x+s*1.75<clip[0]||y+s<clip[1]||x-s*1.75>clip[2]||y-s*2.2>clip[3]))continue
    if(p.size<.008||x< -1.8*s||x>innerWidth+1.8*s||y< -s||y>innerHeight+2.3*s)continue
    let k=orbit?p.k+p.c+p.yaw:p.k+p.c+[p.x,p.z,p.yaw].join()
-   let unit=Math.min(cam.directed?620:orbit?148:515,Math.ceil((orbit?cam.S:s)*(cam.directed?Math.max(1.62,this.r):orbit?1.78:p.pose?Math.max(this.r,1.85):Math.max(this.r,2.6))))
+   const film=cam.directed
+   const cap=film?(film.still||this.r>=2?620:this.r===1?249:365):orbit?148:515
+   const scale=film?(film.still?1.8:this.r>=2?1.55:1.1):orbit?1.78:p.pose?Math.max(this.r,1.85):Math.max(this.r,2.6)
+   let unit=Math.min(cap,Math.ceil((orbit?cam.S:s)*scale))
    let tile
-   if(!p.pose){
+   if(!p.pose&&!film){
     if(!this.cache.has(k))this.cache.set(k,makeTile(p,cam,unit,orbit))
     tile=this.cache.get(k)
    }else{

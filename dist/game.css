@@ -171,7 +171,7 @@ nav button{min-width:37px}nav button span,h1{display:none}.player{flex-direction
 #letterbox,#wipe{position:fixed;inset:0;pointer-events:none}
 #wipe{opacity:0;background:#070b12}
 #letterbox{visibility:hidden;--bars:clamp(46px,8.75vh,90px);background:radial-gradient(ellipse 63% 65% at center,transparent 33%,#0003 65%,#0009)}
-#plate,#deck{background:#05080c;position:absolute;display:flex;align-items:center;left:0;right:0;transition:transform .25s;height:var(--bars)}
+#plate,#deck{background:#05080c;position:absolute;display:flex;align-items:center;left:0;right:0;transition:transform .16s;height:var(--bars)}
 #plate{top:0;justify-content:center;transform:translateY(-100%);border-bottom:1px solid #fde5af40}
 #deck{bottom:0;justify-content:space-between;transform:translateY(100%);padding:0 var(--pad);border-top:1px solid #f8daa329}
 #movie-buttons,#shot-title,#shot-title b{display:flex;align-items:center;gap:12px}
@@ -198,3 +198,8 @@ nav button{min-width:37px}nav button span,h1{display:none}.player{flex-direction
 #black .photo{border-color:#f2775f}
 #black .photo:after{background:#380714;border-color:#ff7956}
 #white .photo:after{background:#ecfbff;border-color:#80d9ff}
+
+.cpu.onscreen #floor{display:none}
+.cpu.onscreen #sky{filter:blur(3px) brightness(.76)}
+.cpu.onscreen #letterbox{background:none}
+.cpu.onscreen #deck,.cpu.onscreen #plate{transition:none}

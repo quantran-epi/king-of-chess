@@ -27,7 +27,6 @@ function resize(){
 }
 import {Motion} from './motion'
 import {Effects} from './effects'
-import {phase} from './geometry'
 const fx=new Effects(opts),world=$('world'),dialog=$('modal')
 let active=false,over=false,bot=null,botDelay=0,ready=null,dirty=true,focus=null,orbiting=false
 const auto=()=>opts.mode==='bot'&&game.turn()!==opts.human
@@ -94,7 +93,7 @@ function finish(){
  const wasDemo=demo
  restoreView();demo=false;anim=null;over=game.isGameOver()
  sync();hud();dirty=true
- if(wasDemo){fx.reset();fx.needsClear=true;think();gallery();return}
+ if(wasDemo){fx.reset();fx.draw(camera,0,0);think();gallery();return}
  if(game.inCheck())fx.sound('check')
  if(over)result()
  else think()
@@ -155,6 +154,7 @@ function click(s){
 import {filmFrame} from './cinematic'
 let demo=false,pausedShot=false
 function startShot(){
+ drag=null;pointers.clear();world.style.cursor='grab'
  focus={base:{...camera.target},live:false}
  pausedShot=false
  $('hold').innerHTML=icon('Pause')
@@ -173,7 +173,7 @@ function restoreView(){
  focus=null;pausedShot=false
 }
 function shotTick(){
- const start=demo?0:Math.min(anim.travel*.355,.425),end=anim.duration-(demo?.084:.26)
+ const start=demo?0:Math.min(anim.travel*.355,.425),end=anim.duration-(demo?0:.26)
  let t=anim.elapsed
  let isLive=t>=start&&t<end
  let fade=Math.min(Math.abs(t-start),Math.abs(t-end))/.155
@@ -181,7 +181,7 @@ function shotTick(){
  if(focus.live!==isLive){
   focus.live=isLive
   document.body.classList.toggle('onscreen',isLive)
-  if(isLive)board.shadows([])
+  if(isLive){board.shadows([]);if(!visual.gl)visual.prev=null}
   else{
    Object.assign(camera,focus.base);camera.directed=null;camera.update()
    board.shadows(pieces.filter(p=>p!==anim.p&&p!==anim.victim))
@@ -194,6 +194,8 @@ function shotTick(){
 $('hold').onclick=()=>{
  if(!anim||!focus)return
  pausedShot=!pausedShot
+ if(camera.directed)camera.directed.still=pausedShot
+ dirty=true
  $('hold').innerHTML=icon(pausedShot?'Play':'Pause')
  $('hold').setAttribute('aria-label',pausedShot?'Tiếp tục':'Tạm dừng')
 }
@@ -430,8 +432,15 @@ function frame(t){
  if(!paused&&ready&&!anim){let reply=ready;ready=null;play(reply)}
  if(!paused&&anim){
   motionTime+=raw;motionFrames++
-  if(anim.step(dt)){
-   if(motionTime>0)lastMotion='Nước vừa rồi '+Math.round(1000*motionFrames/motionTime)+' FPS'
+  // Keep collisions and one-shot effects in order even after a delayed frame.
+  let budget=Math.min(.22,raw*.001),finished=false
+  do{
+   let tick=Math.min(budget,.038/anim.speed)
+   finished=anim.step(tick)
+   budget-=tick
+  }while(!finished&&budget>1e-6)
+  if(finished){
+   if(motionTime>0)lastMotion=(demo?'Diễn tập ':'Nước vừa rồi ')+Math.round(1000*motionFrames/motionTime)+' FPS'
    motionFrames=0;motionTime=0;finish()
   }
   else {
@@ -447,7 +456,7 @@ function frame(t){
   visual.draw(camera,focus?.live?[anim.p,anim.victim]:pieces,orbit||!!focus?.live);dirty=false
  }
  orbiting=orbit
- if(!paused&&(fx.sparks.length||fx.history.length||fx.beam||fx.needsClear||visual.gl&&t-fxFrame>32)){fx.draw(camera,t/1000,dt);fxFrame=t}
+ if(!paused&&(fx.sparks.length||fx.rings.length||fx.history.length||fx.beam||fx.needsClear||visual.gl&&t-fxFrame>32)){fx.draw(camera,t/1000,dt);fxFrame=t}
  if(!orbit&&!focus?.live)board.flatten(camera)
 
  requestAnimationFrame(frame)

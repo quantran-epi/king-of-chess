@@ -53,6 +53,10 @@ function check(g,m){
  const move=g.move(m)
  let a=new Motion(move,pieces,1,fx)
  let camera=new Camera()
+ if(move.captured){
+  filmFrame(camera,a)
+  assert(camera.project(a.p.x,.5,a.p.z).every(Number.isFinite),'invalid opening shot')
+ }
  for(let i=0;i<500;i++){
   let done=a.step(1/60)
   if(move.captured&&a.combat>.1&&a.combat<.68){

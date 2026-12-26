@@ -106,7 +106,7 @@ export class Board{
   this.shadow=$('shadow');this.shadow.width=this.shadow.height=1260
   this.mark=$('marks');this.mark.width=this.mark.height=1600
  }
- skin(coords){this.dirty=true;makeSurface(this.tex,coords)}
+ skin(coords){this.filmTexture=null;this.dirty=true;makeSurface(this.tex,coords)}
  enableCache(){
   this.flat=canvas(1)
   this.highlight=canvas(1);this.highlight.id="highlight";this.mark.after(this.highlight);this.mark.hidden=true
@@ -154,8 +154,51 @@ export class Board{
   this.flat.hidden=false
   $('floor').classList.add('cached')
  }
+ // On software-only browsers, sample the ground directly in screen space.
+ // Reuse the graded texture and frame buffer throughout a shot. A perspective
+ // transform of the full-size board through CSS can cover millions of offscreen pixels.
+ filmFloor(cam){
+  const n=this.stage.width
+  if(!this.filmTexture){
+   const b=this.stage.getContext('2d',{willReadFrequently:true})
+   b.drawImage($('table'),0,0,n,n)
+   b.fillStyle='#0a11284a';b.fillRect(0,0,n,n)
+   this.filmTexture=new Uint32Array(b.getImageData(0,0,n,n).data.buffer)
+  }
+  const ratio=Math.min(.9,1200/Math.max(innerWidth,innerHeight))
+  const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
+  const ctx=this.flat.getContext('2d')
+  if(!this.filmBuffer||this.filmBuffer.width!==w||this.filmBuffer.height!==h){
+   this.filmBuffer=ctx.createImageData(w,h)
+   this.filmPixels=new Uint32Array(this.filmBuffer.data.buffer)
+  }
+  if(this.flat.width!==w||this.flat.height!==h){
+   this.flat.width=w;this.flat.height=h
+  }
+  const pixels=this.filmPixels,tex=this.filmTexture,s=n/edge
+  const sx=innerWidth/w,sy=innerHeight/h
+  pixels.fill(0)
+  for(let j=0;j<h;j++){
+   const dy=(j+.5)*sy-cam.cy0,d=cam.a*cam.f+dy*cam.b
+   if(d<=0)continue
+   const z=dy*cam.D/d
+   if(Math.abs(z)>13)continue
+   const r=(cam.D-z*cam.b)/cam.f*s
+   const u=(sx*.5-cam.cx)*r,du=cam.cy*r*sx,dv=-cam.sy*r*sx
+   let x=(cam.x+z*cam.sy+band)*s+u*cam.cy,v=(cam.z+z*cam.cy+band)*s-u*cam.sy
+   for(let k=j*w,end=k+w;k<end;k++,x+=du,v+=dv)
+    if(x>=0&&v>=0&&x<n&&v<n)pixels[k]=tex[(v|0)*n+(x|0)]
+  }
+  ctx.putImageData(this.filmBuffer,0,0)
+  this.flat.hidden=false
+ }
  move(cam,orbit){
   this.dirty=true
+  if(this.flat&&cam.directed){
+   this.cam=cam
+   this.filmFloor(cam)
+   return
+  }
   if(this.flat&&orbit){
    this.flat.hidden=true
    $('floor').classList.remove('cached')

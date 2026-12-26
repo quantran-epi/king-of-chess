@@ -1,9 +1,9 @@
-import {PI,phase,clamp,mix,square,heading} from './geometry.js'
+import {phase,clamp,mix,square,heading} from './geometry.js'
 const heights={p:1.07,n:1.61,r:1.32,b:1.68,q:1.53,k:1.68}
 export function filmFrame(cam,m){
  const t=m.elapsed,c=m.combat,a=m.p,b=m.victim
  const [x,z]=square(b.id)
- const gap=Math.hypot(x-a.x,z-a.z),h=Math.max(heights[a.k]+Math.max(0,a.y),heights[b.k])
+ const gap=Math.hypot(x-a.x,z-a.z),h=Math.max(heights[a.k]+Math.max(0,a.y??0),heights[b.k])
  const look=phase(c,.52,.92)
  const headingOfAttack=m.m.flags.includes('e')?heading(x-a.x,z-a.z):m.dir
  if(c<.12||m.frameYaw==null)m.frameYaw=headingOfAttack
@@ -21,7 +21,7 @@ export function filmFrame(cam,m){
  const unit=Math.min(innerHeight/(h+.99),innerWidth/(gap+(a.k==='n'?1.84:1.49)))
  const shake=Math.min(innerWidth,innerHeight)*.0095*impulse
  cam.directed={
-  focus:h*(.495-.038*hold)+Math.max(0,a.y)*.18,
+  focus:h*(.495-.038*hold)+Math.max(0,a.y??0)*.18,
   shiftX:Math.sin(116*t)*shake,shiftY:Math.cos(139*t)*shake*.7,
   size:unit*(.942+.107*orbit+.092*hold-.071*look),weight:1
  }
