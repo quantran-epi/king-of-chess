@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Vương Kỳ • Cờ vua 3D</title>
+<meta name="theme-color" content="#121923">
+<link rel="icon" href="crest.svg">
+<link rel="preload" href="0.webp" as="image">
+<link href="game.css" rel="stylesheet">
+<script defer src="app.js"></script>
+</head>
+<body>
+<div id="sky"></div><div class="veil"></div>
+<main id="world" aria-label="Bàn cờ vua 3D" tabindex="0">
+<div id="floor"><canvas id="table"></canvas><canvas id="marks"></canvas><canvas id="shadow"></canvas></div>
+<canvas id="men"></canvas><canvas id="fx"></canvas>
+</main>
+<header>
+<div class="logo"><img src="crest.svg" alt=""><h1>Vương Kỳ</h1></div>
+<div id="turn" role="status"><i data-icon="ChessPawn"></i><span id="status">Lượt của bạn</span></div>
+<div class="tools"><button id="sound" aria-label="Tắt âm thanh"></button><button id="settings" aria-label="Cài đặt"><i data-icon="Settings"></i></button><button id="full" aria-label="Toàn màn hình"><i data-icon="Maximize"></i></button></div>
+</header>
+<div id="black" class="player"><div class="photo"></div><div class="info"><div class="name"></div><div class="clock"></div><div class="kills"></div></div></div>
+<div id="white" class="player"><div class="photo"></div><div class="info"><div class="name"></div><div class="clock"></div><div class="kills"></div></div></div>
+<aside id="camera">
+<button id="plus" aria-label="Phóng to"><i data-icon="Plus"></i></button>
+<button id="minus" aria-label="Thu nhỏ"><i data-icon="Minus"></i></button>
+<hr>
+<button id="flip" aria-label="Đổi phía bàn cờ"><i data-icon="Rotate3D"></i></button>
+<button id="preview" aria-label="Xem giao chiến"><i data-icon="Clapperboard"></i></button>
+<button id="home" aria-label="Đặt lại góc nhìn"><i data-icon="Scan"></i></button>
+</aside>
+<footer>
+<button id="landscape" aria-label="Chọn cảnh quan"><i data-icon="MountainSnow"></i><span id="arena"></span><i data-icon="ChevronUp"></i></button>
+<nav>
+<button id="undo" disabled><i data-icon="Undo2"></i><span>Đi lại</span></button>
+<button id="new" class="gold"><i data-icon="Swords"></i>Ván mới</button>
+<button id="history"><i data-icon="ScrollText"></i><span>Lịch sử</span></button>
+</nav>
+<button id="help" aria-label="Hướng dẫn"><i data-icon="CircleHelp"></i></button>
+</footer>
+<div id="wipe"></div>
+<section id="letterbox" aria-label="Giao chiến">
+ <div id="plate"><div id="shot-title"></div></div>
+ <div id="deck"><div id="shot-square"></div><div id="movie-buttons"><button id="hold" aria-label="Tạm dừng"></button><button id="skip">Bỏ qua</button></div></div>
+</section>
+<div id="tip" role="status"></div><div id="fps" hidden></div>
+<dialog id="modal"><div id="sheet"></div><button id="close" aria-label="Đóng"><i data-icon="X"></i></button></dialog>
+<div id="load"><img src="crest.svg" alt=""><span>Đang chuẩn bị bàn cờ…</span></div>
+<noscript>Bật JavaScript để chơi Vương Kỳ.</noscript>
+</body>
+</html>
